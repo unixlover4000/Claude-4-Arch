@@ -32,7 +32,17 @@ makepkg -si
 
 If you edit a local file, run `updpkgsums` and `makepkg --printsrcinfo > .SRCINFO`.
 
-**Optional auto-update (off by default).** Set the repository variable `AUTO_UPDATE` to `true` and a daily workflow opens a pull request for each clean release. It never merges, and anything flagged becomes an issue instead. Details are at the top of `.github/workflows/auto-update.yml`.
+## Auto-update (optional, off by default)
+
+A daily workflow can open a pull request for each new release that passes all the checks. It never merges: you review and merge. Anything flagged becomes an issue instead.
+
+It's a setting on the GitHub repo, not part of the code, so a fork or clone starts with it off. To turn it on for your copy:
+
+1. Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests".
+2. Settings > Secrets and variables > Actions > Variables: add `AUTO_UPDATE` with the value `true` (or run `gh variable set AUTO_UPDATE --body true`).
+3. Actions tab > auto-update > Run workflow, to test it once.
+
+To turn it off, delete the variable. Details are at the top of `.github/workflows/auto-update.yml`.
 
 ## Limits
 
