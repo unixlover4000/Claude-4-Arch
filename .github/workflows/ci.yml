@@ -20,6 +20,9 @@ jobs:
         run: |
           pacman -Syu --noconfirm git namcap shellcheck sudo gnupg
           useradd -m builder
+          # makepkg --syncdeps needs sudo to install dependencies. This is a
+          # throwaway container, so passwordless sudo here is fine.
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
