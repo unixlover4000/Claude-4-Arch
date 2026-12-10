@@ -49,7 +49,7 @@ STATE_FILE="${STATE_FILE:-$REPO_ROOT/.last-release-date}"
 readonly STATE_FILE
 
 # Signature checks, shared with the build-time check in verify-deb.sh.
-# shellcheck source=../apt-verify.sh
+# shellcheck source=apt-verify.sh
 source "$REPO_ROOT/apt-verify.sh"
 
 # Exit codes:

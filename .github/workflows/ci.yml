@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Shellcheck
-        run: shellcheck claude-desktop.sh scripts/*.sh tests/*.sh
+        run: shellcheck -x claude-desktop.sh apt-verify.sh verify-deb.sh claude-desktop-sandboxed.sh scripts/*.sh tests/*.sh
       - name: Tests
         run: |
           chown -R builder: .

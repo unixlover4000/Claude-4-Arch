@@ -32,11 +32,12 @@ expect() { # NAME WANT-OUTPUT GOT-OUTPUT
     printf 'FAIL  %s (want "%s", got "%s")\n' "$1" "$2" "$3"; fails=$((fails + 1)); fi
 }
 
-expect "~/.ssh is empty"          ""       "$(run "ls -A '$T/home/.ssh'")"
-expect "~/.config/gcloud is empty" ""      "$(run "ls -A '$T/home/.config/gcloud'")"
-expect "~/.netrc reads empty"      ""      "$(run "cat '$T/home/.netrc'")"
+expect "home .ssh is empty"        ""       "$(run "ls -A '$T/home/.ssh'")"
+expect "home .config/gcloud is empty" ""      "$(run "ls -A '$T/home/.config/gcloud'")"
+expect "home .netrc reads empty"    ""      "$(run "cat '$T/home/.netrc'")"
 expect "path from the conf file is hidden" "" "$(run "ls -A '$T/home/.config/extra'")"
 expect "other files are visible"   "ok"    "$(run "cat '$T/home/projects/file'")"
+# shellcheck disable=SC2016  # the single quotes are intended: the inner shell expands it
 expect "SSH_AUTH_SOCK is unset"    ""      "$(SSH_AUTH_SOCK=/tmp/x run 'printf %s "${SSH_AUTH_SOCK:-}"')"
 expect "host files are untouched"  "secret" "$(cat "$T/home/.ssh/id_test")"
 

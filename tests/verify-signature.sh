@@ -69,7 +69,7 @@ expect() { # NAME WANT-CODE GOT-CODE [STDERR-PATTERN]
 build_repo "$T/repo" good
 expect "valid signature, new release" 0 "$(run "$T/repo" "$T/good.asc" "$FPR")"
 
-cp -r "$T/repo" "$T/tampered"
+cp -R "$T/repo" "$T/tampered"
 printf 'x' >> "$T/tampered/dists/stable/main/binary-amd64/Packages"
 expect "tampered Packages file" 1 "$(run "$T/tampered" "$T/good.asc" "$FPR")" "does not match the signed Release"
 
@@ -80,17 +80,17 @@ expect "key file has the wrong fingerprint" 1 "$(run "$T/repo" "$T/other.asc" "$
 expect "pinned fingerprint mismatch" 1 "$(run "$T/repo" "$T/good.asc" "$OTHER_FPR")" "does not contain exactly the pinned key"
 expect "key file missing" 1 "$(run "$T/repo" "$T/nope.asc" "$FPR")" "Signing key not found"
 
-cp -r "$T/repo" "$T/unsigned"
+cp -R "$T/repo" "$T/unsigned"
 cp "$T/unsigned/dists/stable/Release" "$T/unsigned/dists/stable/InRelease"
 expect "InRelease is not signed" 1 "$(run "$T/unsigned" "$T/good.asc" "$FPR")" "No valid signature"
 
-cp -r "$T/repo" "$T/detached"
+cp -R "$T/repo" "$T/detached"
 rm "$T/detached/dists/stable/InRelease"
 gpg --batch --yes --local-user good@test.invalid --detach-sign \
   -o "$T/detached/dists/stable/Release.gpg" "$T/detached/dists/stable/Release" 2>/dev/null
 expect "detached Release.gpg fallback" 0 "$(run "$T/detached" "$T/good.asc" "$FPR")"
 
-cp -r "$T/repo" "$T/downgrade"
+cp -R "$T/repo" "$T/downgrade"
 sed -i 's/^Version: 99.0.0/Version: 0.0.1/' "$T/downgrade/dists/stable/main/binary-"*/Packages
 expect "Packages edited to hide a newer version" 1 "$(run "$T/downgrade" "$T/good.asc" "$FPR")" "does not match the signed Release"
 
