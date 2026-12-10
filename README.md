@@ -21,7 +21,7 @@ For a cleaner build, run `./scripts/build-clean.sh` (needs `devtools`), then `su
 ## Run
 
 - `claude-desktop`: the app.
-- `claude-desktop-sandboxed`: the same app with `~/.ssh`, `~/.gnupg`, cloud credentials and browser profiles hidden (bubblewrap). It's a speed bump, not a boundary, and lightly tested.
+- `claude-desktop-sandboxed`: the same app with `~/.ssh`, `~/.gnupg`, cloud credentials and browser profiles hidden (bubblewrap). It's not a security boundary and is lightly tested; if it won't start, use `claude-desktop`.
 
 ## Update
 
@@ -36,6 +36,12 @@ If you edit a local file, run `updpkgsums` and `makepkg --printsrcinfo > .SRCINF
 
 ## Limits
 
-You still trust Anthropic, and the 235 MB app binary can't be audited here. The packaging is only as safe as this repo and your GitHub account, so use 2FA. Updates are manual, so act on the release issues.
+You still trust Anthropic, and the 235 MB app binary can't be audited here. The packaging is only as safe as this repo. Updates are manual, so act on the release issues.
 
-Tests live in `tests/`. Packaging by [diazkev314](https://github.com/diazkev314/claude-desktop-aur); Claude Desktop belongs to Anthropic.
+Tests live in `tests/`.
+
+## Credit
+
+- [unixlover4000](https://github.com/unixlover4000): this fork
+- [diazkev314](https://github.com/diazkev314/claude-desktop-aur): the original packaging
+- Anthropic: Claude Desktop
