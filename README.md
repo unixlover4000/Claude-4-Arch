@@ -28,14 +28,14 @@ sudo pacman -U ./claude-desktop-*.pkg.tar.zst
 
 The build needs network access to `downloads.claude.ai`. It fails if the `.deb` doesn't match Anthropic's signed index.
 
-Read `PKGBUILD`, `claude-desktop.sh` and the scripts before you build. That's the point of a fork.
+Read `PKGBUILD`, `claude-desktop.sh` and the scripts before you build.
 
 ## Run
 
 - `claude-desktop`: the app. On Wayland it uses the native backend. Extra flags go in `~/.config/claude-desktop-flags.conf`.
 - `claude-desktop-sandboxed`: the same app under bubblewrap, with `~/.ssh`, `~/.gnupg`, cloud-CLI credentials, browser profiles and shell history hidden. Add paths in `~/.config/claude-desktop-sandbox.conf`.
 
-The sandbox launcher is a speed bump, not a security boundary. The app keeps your network, D-Bus session and the rest of your home directory. It's also lightly tested with the real app: if it won't start, use `claude-desktop`.
+The sandbox launcher is not a security boundary. The app keeps your network, D-Bus session and the rest of your home directory. It's also lightly tested with the real app. if it won't start just use `claude-desktop`.
 
 ## Updating
 
@@ -58,7 +58,6 @@ If you edit a local file (`*.sh` or the key), refresh its checksum with `updpkgs
 ## Limits
 
 - You still trust Anthropic. The 235 MB app binary can't be audited here; the diff tool only catches changes in what gets installed and where.
-- The packaging layer is only as safe as this repository and your GitHub account. Use 2FA.
 - Updates are manual. Act on the release issues so you don't run a stale Electron.
 
 ## Repository
@@ -78,4 +77,6 @@ Tests: `tests/verify-signature.sh`, `tests/diff-release.sh`, `tests/sandbox.sh`.
 
 ## Credit
 
-Packaging by [diazkev314](https://github.com/diazkev314/claude-desktop-aur). Claude Desktop belongs to Anthropic.
+unixlover4000
+Anthropic
+diazkev314
