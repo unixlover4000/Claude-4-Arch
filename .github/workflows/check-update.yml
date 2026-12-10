@@ -1,0 +1,54 @@
+# Looks for a new Anthropic release and opens an issue. It never edits the
+# repo: bumping the PKGBUILD stays a manual, reviewed step.
+name: check-update
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for a new release
+        id: check
+        run: |
+          set +e
+          REPORT_FILE=report.txt ./scripts/check-update.sh > version.txt
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 0 = new release, 3 = nothing to do, 4 = new release, dependencies changed
+          case $code in 0|3|4) exit 0 ;; *) exit "$code" ;; esac
+      - name: Open an issue
+        if: steps.check.outputs.code == '0' || steps.check.outputs.code == '4'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          version="$(< version.txt)"
+          [[ $version =~ ^[0-9A-Za-z.+~-]+$ ]] || { echo "odd version string" >&2; exit 1; }
+          title="New release $version"
+          if [[ -n "$(gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[].number')" ]]; then
+            exit 0
+          fi
+          {
+            echo "Anthropic published $version."
+            if [[ $CODE == 4 ]]; then
+              echo
+              echo "Dependencies changed:"
+              echo '```'
+              cat report.txt
+              echo '```'
+            fi
+            echo
+            echo "Verify the .deb against Anthropic's signed apt metadata, review the diff, then bump by hand."
+          } > body.md
+          gh issue create --title "$title" --body-file body.md

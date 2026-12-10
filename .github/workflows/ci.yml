@@ -1,0 +1,43 @@
+# Builds the package in a clean Arch container and lints it.
+# Read-only: no secrets, nothing is published.
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm git namcap shellcheck sudo gnupg
+          useradd -m builder
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Shellcheck
+        run: shellcheck claude-desktop.sh scripts/*.sh tests/*.sh
+      - name: Tests
+        run: |
+          chown -R builder: .
+          sudo -u builder ./tests/verify-signature.sh
+          sudo -u builder ./tests/diff-release.sh
+      - name: Build
+        run: |
+          chown -R builder: .
+          sudo -u builder makepkg --syncdeps --noconfirm --cleanbuild
+      - name: Namcap
+        run: |
+          namcap PKGBUILD
+          namcap ./*.pkg.tar.zst
+      - name: .SRCINFO is current
+        run: |
+          sudo -u builder makepkg --printsrcinfo | diff - .SRCINFO

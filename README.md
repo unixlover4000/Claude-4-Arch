@@ -1,30 +1,28 @@
-# claude-desktop (personal fork)
+# claude-desktop
 
-Personal fork of [diazkev314/claude-desktop-aur](https://github.com/diazkev314/claude-desktop-aur), an Arch Linux package for [Claude Desktop](https://claude.com/download). Not affiliated with Anthropic or with the upstream packager.
+Personal fork of [diazkev314/claude-desktop-aur](https://github.com/diazkev314/claude-desktop-aur): an Arch package that repackages Anthropic's official Claude Desktop `.deb`. Not affiliated with Anthropic.
 
-The package takes Anthropic's official Debian `.deb` and installs it the Arch way: dependencies translated to Arch names, a Wayland-aware launcher, and the path fixes Cowork needs on Arch.
-
-## Differences from upstream
-
-- No automation. The GitHub Actions workflow that auto-bumps versions and publishes to the AUR has been removed. Nothing here changes unless I change it.
-- The version and checksums in `PKGBUILD` are pinned. I bump them by hand after reviewing.
-
-## Build and install
+Versions and checksums are pinned and bumped by hand. CI builds, lints and runs the tests; the daily check only opens an issue.
 
 ```sh
 makepkg -si
 ```
 
-For a cleaner build, use a clean chroot (`extra-x86_64-build` from `devtools`).
+## One-time setup
 
-## Bumping to a new release
+The update check verifies Anthropic's signed apt index. Save their key into the repo and confirm the fingerprint yourself:
 
-1. `./scripts/check-update.sh` prints a newer version if one exists. It only reads from Anthropic's apt index. It writes nothing unless `--apply` is passed.
-2. Download the new `.deb` yourself and check its sha256 against Anthropic's signed apt metadata, not just against the number in a diff.
-3. Review the changes to dependencies and to `claude-desktop.sh`.
-4. Update `pkgver`, the checksums and `.SRCINFO` (`makepkg --printsrcinfo > .SRCINFO`), then build.
+```sh
+curl -fsSLo keys/claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
+gpg --show-keys keys/claude-desktop-archive-keyring.asc   # 31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE
+```
 
-## Files
+The scripts refuse any key that isn't exactly that fingerprint, which comes from Anthropic's Linux install docs.
 
-- `PKGBUILD`, `.SRCINFO`, `claude-desktop.sh`: the package.
-- `scripts/check-update.sh`: finds new releases and compares dependencies.
+## Bumping
+
+1. `./scripts/check-update.sh` verifies the signed index and prints a newer version if there is one.
+2. Compare the old and new `.deb` files: `./scripts/diff-release.sh old.deb new.deb`. Exit 4 means read the report.
+3. Edit `pkgver` and the sums (`./scripts/check-update.sh --apply` does it after verification), then `makepkg -si`.
+
+`./tests/verify-signature.sh` and `./tests/diff-release.sh` test the scripts.
