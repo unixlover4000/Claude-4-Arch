@@ -15,7 +15,7 @@
 #   INDEX_DIR    if set, reads saved indexes instead of downloading. Tests
 #                only: this skips signature verification
 #   REPO_URL     apt repository to check (default: Anthropic's); tests only
-#   KEYFILE      Anthropic's signing key (default: claude-desktop-archive-keyring.asc)
+#   KEYFILE      Anthropic's signing key (default: claude-desktop-archive-keyring.pgp)
 #   STATE_FILE   date of the last release accepted (default: .last-release-date)
 #   CLAUDE_APT_FPR  expected primary key fingerprint; tests only
 #
@@ -43,7 +43,7 @@ trap cleanup EXIT
 # directory, so the script works no matter where it's run from.
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
-KEYFILE="${KEYFILE:-$REPO_ROOT/claude-desktop-archive-keyring.asc}"
+KEYFILE="${KEYFILE:-$REPO_ROOT/claude-desktop-archive-keyring.pgp}"
 readonly KEYFILE
 STATE_FILE="${STATE_FILE:-$REPO_ROOT/.last-release-date}"
 readonly STATE_FILE

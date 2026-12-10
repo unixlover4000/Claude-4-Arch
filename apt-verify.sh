@@ -41,8 +41,8 @@ prepare_release() {
 
   [[ -r "$KEYFILE" ]] || die "Signing key not found: $KEYFILE
 Download it, check the fingerprint, then save it there:
-  curl -fsSLo claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
-  gpg --show-keys claude-desktop-archive-keyring.asc   # must show $EXPECTED_FPR"
+  curl -fsSLo claude-desktop-archive-keyring.pgp https://downloads.claude.ai/claude-desktop/key.asc
+  gpg --show-keys claude-desktop-archive-keyring.pgp   # must show $EXPECTED_FPR"
 
   # One primary key, exactly the pinned one: the first fpr record after
   # each pub record is that primary key's fingerprint.
