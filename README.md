@@ -16,8 +16,6 @@ cd Claude-4-Arch
 makepkg -si
 ```
 
-For a cleaner build, run `./scripts/build-clean.sh` (needs `devtools`), then `sudo pacman -U ./claude-desktop-*.pkg.tar.zst`. The build needs network access to `downloads.claude.ai`. Read the PKGBUILD and scripts first.
-
 ## Run
 
 - `claude-desktop`: the app.
@@ -36,12 +34,12 @@ If you edit a local file, run `updpkgsums` and `makepkg --printsrcinfo > .SRCINF
 
 ## Limits
 
-You still trust Anthropic, and the 235 MB app binary can't be audited here. The packaging is only as safe as this repo. Updates are manual, so act on the release issues.
+You still trust Anthropic, and the 235 MB app binary can't be audited here. 
 
 Tests live in `tests/`.
 
 ## Credit
 
-- [unixlover4000](https://github.com/unixlover4000): this fork
-- [diazkev314](https://github.com/diazkev314/claude-desktop-aur): the original packaging
+- [unixlover4000](https://github.com/unixlover4000)
+- [diazkev314](https://github.com/diazkev314/claude-desktop-aur)
 - Anthropic: Claude Desktop
