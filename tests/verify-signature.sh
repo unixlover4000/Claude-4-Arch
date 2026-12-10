@@ -35,7 +35,10 @@ build_repo() { # DIR SIGNER
       > "$dir/dists/stable/main/binary-$arch/Packages"
   done
   {
-    printf 'Origin: test\nSuite: stable\nSHA256:\n'
+    printf 'Origin: test\nSuite: stable\n'
+    [[ -z "${REL_DATE:-}" ]] || printf 'Date: %s\n' "$REL_DATE"
+    [[ -z "${VALID_UNTIL:-}" ]] || printf 'Valid-Until: %s\n' "$VALID_UNTIL"
+    printf 'SHA256:\n'
     for arch in amd64 arm64; do
       f="$dir/dists/stable/main/binary-$arch/Packages"
       sum="$(sha256sum "$f" | cut -d' ' -f1)"
@@ -48,7 +51,7 @@ build_repo() { # DIR SIGNER
 
 run() { # DIR KEY FPR -> prints exit code
   local code=0
-  REPO_URL="file://$1" KEYFILE="$2" CLAUDE_APT_FPR="$3" \
+  REPO_URL="file://$1" KEYFILE="$2" CLAUDE_APT_FPR="$3" STATE_FILE="${STATE:-$T/no-state}" \
     "$ROOT/scripts/check-update.sh" > "$T/out" 2> "$T/err" || code=$?
   echo "$code"
 }
@@ -90,6 +93,43 @@ expect "detached Release.gpg fallback" 0 "$(run "$T/detached" "$T/good.asc" "$FP
 cp -r "$T/repo" "$T/downgrade"
 sed -i 's/^Version: 99.0.0/Version: 0.0.1/' "$T/downgrade/dists/stable/main/binary-"*/Packages
 expect "Packages edited to hide a newer version" 1 "$(run "$T/downgrade" "$T/good.asc" "$FPR")" "does not match the signed Release"
+
+# --- rollback protection ------------------------------------------------
+REL_DATE="Thu, 10 Dec 2026 12:00:00 UTC" build_repo "$T/dated" good
+expect "dated Release, no saved state" 0 "$(run "$T/dated" "$T/good.asc" "$FPR")"
+
+date -d "Fri, 11 Dec 2026 12:00:00 UTC" +%s > "$T/newer-state"
+STATE="$T/newer-state" expect "Release older than the last accepted" 1 \
+  "$(STATE="$T/newer-state" run "$T/dated" "$T/good.asc" "$FPR")" "possible rollback"
+
+date -d "Wed, 09 Dec 2026 12:00:00 UTC" +%s > "$T/older-state"
+expect "Release newer than the last accepted" 0 "$(STATE="$T/older-state" run "$T/dated" "$T/good.asc" "$FPR")"
+
+REL_DATE="Thu, 10 Dec 2020 12:00:00 UTC" VALID_UNTIL="Fri, 11 Dec 2020 12:00:00 UTC" build_repo "$T/expired" good
+expect "Release past Valid-Until" 1 "$(run "$T/expired" "$T/good.asc" "$FPR")" "expired"
+
+code=0
+REPO_URL="file://$T/dated" KEYFILE="$T/good.asc" CLAUDE_APT_FPR="$FPR" STATE_FILE="$T/recorded" \
+  "$ROOT/scripts/check-update.sh" --record > "$T/out" 2> "$T/err" || code=$?
+want="$(date -d "Thu, 10 Dec 2026 12:00:00 UTC" +%s)"
+if [[ "$code" == 0 && "$(cat "$T/recorded" 2>/dev/null)" == "$want" ]]; then
+  echo "ok    --record saves the Release date"
+else
+  echo "FAIL  --record saves the Release date"; sed 's/^/        /' "$T/err"; fails=$((fails + 1))
+fi
+
+# --- build-time check of the .deb ---------------------------------------
+vd() { # DEB VERSION
+  local code=0
+  REPO_URL="file://$T/repo" CLAUDE_APT_FPR="$FPR" \
+    "$ROOT/verify-deb.sh" "$1" amd64 "$2" "$T/good.asc" > "$T/out" 2> "$T/err" || code=$?
+  echo "$code"
+}
+printf b > "$T/good.deb"
+printf c > "$T/bad.deb"
+expect "verify-deb: file matches the signed index" 0 "$(vd "$T/good.deb" 99.0.0)"
+expect "verify-deb: file does not match" 1 "$(vd "$T/bad.deb" 99.0.0)" "does not match Anthropic"
+expect "verify-deb: version not in the index" 1 "$(vd "$T/good.deb" 1.2.3)" "not in Anthropic"
 
 if (( fails )); then
   printf '\n%d test(s) failed\n' "$fails"

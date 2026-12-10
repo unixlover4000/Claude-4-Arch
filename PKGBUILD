@@ -91,12 +91,34 @@ conflicts=('claude' 'claude-desktop-bin')
 options=('!strip' '!debug')
 
 _baseurl="https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop"
-source=("${pkgname}.sh")
+# The local files: the launchers, the signature-check scripts and Anthropic's
+# signing key (fingerprint 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE).
+source=("${pkgname}.sh"
+        "apt-verify.sh"
+        "verify-deb.sh"
+        "claude-desktop-sandboxed.sh"
+        "claude-desktop-archive-keyring.asc")
 source_x86_64=("${_baseurl}/${pkgname}_${pkgver}_amd64.deb")
 source_aarch64=("${_baseurl}/${pkgname}_${pkgver}_arm64.deb")
-sha256sums=('2b50c019e70b263750255c446bab8db6ab1e50c7396d37ef6547cf118131da65')
+sha256sums=('2b50c019e70b263750255c446bab8db6ab1e50c7396d37ef6547cf118131da65'
+            '52c2a9e02b8b3befa8d4b121311f8a051a61cb6e55de1032f58adcb5ed4f6ce7'
+            'd4c4ae614794570117bcbe1f2bce2ffa3bca24728c05b4c92f7a43997bcd078a'
+            'e547b559c486ebe6abe4755ca60d8dd05536c9cf3fdf989e7d20baf533079229'
+            'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6')
 sha256sums_x86_64=('de426079f44620487d159b368d3129ebd6bd88d9756ef9dceb4104896dbbb8f4')
 sha256sums_aarch64=('31e3682f1c9a5ec2eb8f299c0ea2c36787c7522f10679a0d7f8e354abb4e215f')
+
+# Checks the downloaded .deb against Anthropic's signed apt index, in
+# addition to the sha256sums above. Needs network access to
+# downloads.claude.ai, and fails the build if it can't get it.
+prepare() {
+  local debarch=amd64
+  if [[ $CARCH == aarch64 ]]; then
+    debarch=arm64
+  fi
+  bash ./verify-deb.sh "$srcdir/${pkgname}_${pkgver}_${debarch}.deb" "$debarch" "$pkgver" \
+    "$srcdir/claude-desktop-archive-keyring.asc"
+}
 
 package() {
   # A .deb is an ar archive, which makepkg unpacks like any other source:
@@ -112,6 +134,9 @@ package() {
   # and honours ~/.config/claude-desktop-flags.conf.
   rm -f "$pkgdir/usr/bin/claude-desktop"
   install -Dm755 "$pkgname.sh" "$pkgdir/usr/bin/claude-desktop"
+
+  # Optional: the same app under bubblewrap, with credential folders hidden.
+  install -Dm755 claude-desktop-sandboxed.sh "$pkgdir/usr/bin/claude-desktop-sandboxed"
 
   # chrome-sandbox is Chromium's setuid sandbox helper: mode 4755
   # (setuid root) lets it create the browser sandbox on kernels where

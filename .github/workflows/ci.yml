@@ -20,7 +20,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm git namcap shellcheck sudo gnupg
           useradd -m builder
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Shellcheck
@@ -30,6 +30,7 @@ jobs:
           chown -R builder: .
           sudo -u builder ./tests/verify-signature.sh
           sudo -u builder ./tests/diff-release.sh
+          sudo -u builder ./tests/sandbox.sh   # skips itself where bwrap can't run
       - name: Build
         run: |
           chown -R builder: .
