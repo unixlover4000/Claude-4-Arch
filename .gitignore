@@ -10,5 +10,5 @@ src/
 # makepkg's staging root ($pkgdir) from the last build
 pkg/
 
-# act secrets for local workflow tests (see .github/workflows/update.yml)
-.secrets
+# build and namcap logs
+*.log
