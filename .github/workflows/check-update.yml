@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   check:
+    # With auto-update on, that workflow reports releases that need review.
+    if: vars.AUTO_UPDATE != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

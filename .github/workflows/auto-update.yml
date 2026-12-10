@@ -1,0 +1,131 @@
+# Optional auto-update. OFF by default: it does nothing unless the repository
+# variable AUTO_UPDATE is set to "true" (Settings > Secrets and variables >
+# Actions > Variables). It also needs Settings > Actions > General > "Allow
+# GitHub Actions to create and approve pull requests".
+#
+# What it does when on: for a new release whose dependencies are unchanged,
+# it downloads both .debs, checks them against Anthropic's signed index,
+# runs diff-release.sh, and opens a pull request that bumps the PKGBUILD. It
+# never pushes to master and never merges: you review and merge. Anything
+# flagged or unusual opens an issue instead.
+name: auto-update
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write        # push the update branch
+  pull-requests: write   # open the pull request
+  issues: write          # report releases that need a human
+  actions: write         # start the build on the new branch
+
+concurrency: auto-update
+
+jobs:
+  update:
+    if: vars.AUTO_UPDATE == 'true'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    env:
+      GH_TOKEN: ${{ github.token }}
+      POOL: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm git github-cli sudo gnupg zstd xz curl
+          useradd -m builder
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Look for a new release
+        id: check
+        run: |
+          set +e
+          REPORT_FILE=deps-report.txt ./scripts/check-update.sh > version.txt
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          case $code in 0|3|4) exit 0 ;; *) exit "$code" ;; esac
+
+      - name: Dependencies changed, ask for a human
+        if: steps.check.outputs.code == '4'
+        run: |
+          version="$(< version.txt)"
+          [[ $version =~ ^[0-9A-Za-z.+~-]+$ ]] || { echo "odd version string" >&2; exit 1; }
+          title="New release $version needs review"
+          if [[ -z "$(gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[].number')" ]]; then
+            { echo "Dependencies changed in $version, so it was not auto-updated."; echo '```'; cat deps-report.txt; echo '```'; } > body.md
+            gh issue create --title "$title" --body-file body.md
+          fi
+
+      - name: Download and check both packages
+        if: steps.check.outputs.code == '0'
+        id: debs
+        run: |
+          set -euo pipefail
+          new="$(< version.txt)"
+          [[ $new =~ ^[0-9A-Za-z.+~-]+$ ]] || { echo "odd version string" >&2; exit 1; }
+          old="$(awk '$1 == "pkgver" { print $3; exit }' .SRCINFO)"
+          mkdir debs
+          for arch in amd64 arm64; do
+            curl -fsSL -o "debs/new_$arch.deb" "$POOL/claude-desktop_${new}_$arch.deb"
+            ./verify-deb.sh "debs/new_$arch.deb" "$arch" "$new" claude-desktop-archive-keyring.pgp
+          done
+          # The old package must still be the one the PKGBUILD pins.
+          curl -fsSL -o debs/old_amd64.deb "$POOL/claude-desktop_${old}_amd64.deb"
+          grep -q "$(sha256sum debs/old_amd64.deb | cut -d' ' -f1)" PKGBUILD \
+            || { echo "old .deb does not match the PKGBUILD checksum" >&2; exit 1; }
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+
+      - name: Review what the release installs
+        if: steps.check.outputs.code == '0'
+        id: diff
+        run: |
+          set +e
+          ./scripts/diff-release.sh debs/old_amd64.deb debs/new_amd64.deb > diff-report.txt
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Flagged, ask for a human
+        if: steps.check.outputs.code == '0' && steps.diff.outputs.code != '0'
+        env:
+          NEW: ${{ steps.debs.outputs.new }}
+        run: |
+          title="New release $NEW needs review"
+          if [[ -z "$(gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[].number')" ]]; then
+            { echo "diff-release.sh flagged $NEW, so it was not auto-updated."; echo '```'; head -c 60000 diff-report.txt; echo '```'; } > body.md
+            gh issue create --title "$title" --body-file body.md
+          fi
+
+      - name: Apply the update and open a pull request
+        if: steps.check.outputs.code == '0' && steps.diff.outputs.code == '0'
+        env:
+          NEW: ${{ steps.debs.outputs.new }}
+        run: |
+          set -euo pipefail
+          branch="auto-update/$NEW"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch already exists"; exit 0
+          fi
+          chown -R builder: .
+          sudo -u builder ./scripts/check-update.sh --apply
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add PKGBUILD .SRCINFO .last-release-date
+          git commit -m "Update to $NEW"
+          git push origin "$branch"
+          {
+            echo "Automated update to $NEW. Nothing has been merged."
+            echo
+            echo "- Both .debs match Anthropic's signed apt index"
+            echo "- Dependencies unchanged"
+            echo "- diff-release.sh: nothing flagged"
+            echo
+            echo "Review the PKGBUILD diff, wait for the build, then merge."
+          } > pr.md
+          gh pr create --base master --head "$branch" --title "Update to $NEW" --body-file pr.md
+          # Events from the workflow token don't start other workflows, but a
+          # manual dispatch does, so start the build explicitly.
+          gh workflow run ci.yml --ref "$branch"

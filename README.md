@@ -32,6 +32,8 @@ makepkg -si
 
 If you edit a local file, run `updpkgsums` and `makepkg --printsrcinfo > .SRCINFO`.
 
+**Optional auto-update (off by default).** Set the repository variable `AUTO_UPDATE` to `true` and a daily workflow opens a pull request for each clean release. It never merges, and anything flagged becomes an issue instead. Details are at the top of `.github/workflows/auto-update.yml`.
+
 ## Limits
 
 You still trust Anthropic, and the 235 MB app binary can't be audited here. 
