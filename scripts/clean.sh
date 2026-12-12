@@ -45,6 +45,8 @@ for f in ./*.log; do
 done
 
 for f in ./claude-desktop_*.deb ./claude-desktop-*.pkg.tar.*; do
+  # Logs named after a package (…pkg.tar.zst-namcap.log) are already listed.
+  [[ $f == *.log ]] && continue
   keep=0
   if (( !all )); then
     case "$f" in
@@ -63,7 +65,12 @@ done
 
 removed=0
 bytes=0
+declare -A seen=()
 for t in "${targets[@]}"; do
+  # Each item once, and only if it's still there.
+  [[ -z "${seen[$t]:-}" ]] || continue
+  seen[$t]=1
+  [[ -e "$t" || -L "$t" ]] || continue
   # Never remove anything git tracks.
   if [[ -n "$(git ls-files -- "$t")" ]]; then
     printf 'skip (tracked): %s\n' "$t" >&2
