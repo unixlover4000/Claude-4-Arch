@@ -32,6 +32,8 @@ makepkg -si
 
 If you edit a local file, run `updpkgsums` and `makepkg --printsrcinfo > .SRCINFO`.
 
+Builds leave logs and old packages behind. `./scripts/build-clean.sh` tidies up after itself; after a plain `makepkg`, run `./scripts/clean.sh` to preview and `./scripts/clean.sh --yes` to delete. It keeps the current package and amd64 `.deb`, and never touches tracked files.
+
 ## Auto-update (optional, off by default)
 
 A daily workflow can open a pull request for each new release that passes all the checks. It never merges: you review and merge. Anything flagged becomes an issue instead.

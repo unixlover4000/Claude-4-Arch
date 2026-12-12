@@ -33,6 +33,7 @@ jobs:
           chown -R builder: .
           sudo -u builder ./tests/verify-signature.sh
           sudo -u builder ./tests/diff-release.sh
+          sudo -u builder ./tests/clean.sh
           sudo -u builder ./tests/sandbox.sh   # skips itself where bwrap can't run
       - name: Build
         run: |
