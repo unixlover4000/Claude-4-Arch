@@ -7,7 +7,7 @@
 # of that is reproduced here.
 
 pkgname=claude-desktop
-pkgver=19.9903.1
+pkgver=19.28495.1
 pkgrel=1
 pkgdesc="Official Claude AI desktop app from Anthropic — Chat, Cowork, and Claude Code"
 arch=('x86_64' 'aarch64')
@@ -105,8 +105,8 @@ sha256sums=('2b50c019e70b263750255c446bab8db6ab1e50c7396d37ef6547cf118131da65'
             'd4c4ae614794570117bcbe1f2bce2ffa3bca24728c05b4c92f7a43997bcd078a'
             'e547b559c486ebe6abe4755ca60d8dd05536c9cf3fdf989e7d20baf533079229'
             'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6')
-sha256sums_x86_64=('8b615bee7356063648abccaf8e8213bfd0bea095f57fb25415d0ab207a333ae3')
-sha256sums_aarch64=('7bf6ae490c122f41d1ee5a7af7d4c035e87c44eebe346baab8e19bc2153194c0')
+sha256sums_x86_64=('ee0369ee509df6869a6181ea3cf25d0815a8fb802899ab5951b262e468f5b011')
+sha256sums_aarch64=('a86f623df99609d518b9bb9faa5b306c3af6e7f6aaf6708650a7d3ce5b52224b')
 
 # Checks the downloaded .deb against Anthropic's signed apt index, in
 # addition to the sha256sums above. Needs network access to
