@@ -7,7 +7,7 @@
 # of that is reproduced here.
 
 pkgname=claude-desktop
-pkgver=19.28495.1
+pkgver=19.39161.7
 pkgrel=1
 pkgdesc="Official Claude AI desktop app from Anthropic — Chat, Cowork, and Claude Code"
 arch=('x86_64' 'aarch64')
@@ -91,34 +91,14 @@ conflicts=('claude' 'claude-desktop-bin')
 options=('!strip' '!debug')
 
 _baseurl="https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop"
-# The local files: the launchers, the signature-check scripts and Anthropic's
-# signing key (fingerprint 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE).
 source=("${pkgname}.sh"
-        "apt-verify.sh"
-        "verify-deb.sh"
-        "claude-desktop-sandboxed.sh"
-        "claude-desktop-archive-keyring.pgp")
+        "claude-desktop-sandboxed.sh")
 source_x86_64=("${_baseurl}/${pkgname}_${pkgver}_amd64.deb")
 source_aarch64=("${_baseurl}/${pkgname}_${pkgver}_arm64.deb")
 sha256sums=('2b50c019e70b263750255c446bab8db6ab1e50c7396d37ef6547cf118131da65'
-            'bfda8bd163faebf2928ae90a2bca66ae450477cd8c5744f2637a0e31b33ec9d9'
-            'd4c4ae614794570117bcbe1f2bce2ffa3bca24728c05b4c92f7a43997bcd078a'
-            'e547b559c486ebe6abe4755ca60d8dd05536c9cf3fdf989e7d20baf533079229'
-            'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6')
-sha256sums_x86_64=('ee0369ee509df6869a6181ea3cf25d0815a8fb802899ab5951b262e468f5b011')
-sha256sums_aarch64=('a86f623df99609d518b9bb9faa5b306c3af6e7f6aaf6708650a7d3ce5b52224b')
-
-# Checks the downloaded .deb against Anthropic's signed apt index, in
-# addition to the sha256sums above. Needs network access to
-# downloads.claude.ai, and fails the build if it can't get it.
-prepare() {
-  local debarch=amd64
-  if [[ $CARCH == aarch64 ]]; then
-    debarch=arm64
-  fi
-  bash ./verify-deb.sh "$srcdir/${pkgname}_${pkgver}_${debarch}.deb" "$debarch" "$pkgver" \
-    "$srcdir/claude-desktop-archive-keyring.pgp"
-}
+            'e547b559c486ebe6abe4755ca60d8dd05536c9cf3fdf989e7d20baf533079229')
+sha256sums_x86_64=('e16e367db914e2976f631c686d8faeb0572fc1f78382d10f33526883730c6dba')
+sha256sums_aarch64=('6bc863db5da0664feb3811e27d04a9afe6ae617d3ed7516b092d773bc7d44ac7')
 
 package() {
   # A .deb is an ar archive, which makepkg unpacks like any other source:

@@ -5,7 +5,7 @@ Arch Linux package for [Claude Desktop](https://claude.com/download), built from
 A hardened fork of [diazkev314/claude-desktop-aur](https://github.com/diazkev314/claude-desktop-aur):
 
 - **Nothing updates or publishes itself.** A daily check opens an issue when a new release appears; you decide when to bump.
-- **Everything is verified.** The build fails unless the `.deb` matches Anthropic's signed apt index, checked against their pinned signing key (`31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE`, from [their docs](https://code.claude.com/docs/en/desktop-linux)). Older or expired indexes are refused.
+- **Downloads are pinned.** The build checks each file against the sha256 sums in `PKGBUILD`. Anthropic's apt signature is not verified.
 - **Releases get reviewed.** `diff-release.sh` flags new setuid files, privileged paths, symlinks and install-script changes.
 
 ## Install
@@ -24,7 +24,6 @@ makepkg -si
 ## Update
 
 ```sh
-./scripts/check-update.sh --record                     # once, on a fresh clone
 ./scripts/check-update.sh                              # is there a new release?
 ./scripts/diff-release.sh old.deb new.deb              # review it (exit 4 = read the report)
 ./scripts/check-update.sh --apply && makepkg -si       # apply and rebuild

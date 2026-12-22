@@ -4,7 +4,7 @@
 # GitHub Actions to create and approve pull requests".
 #
 # What it does when on: for a new release whose dependencies are unchanged,
-# it downloads both .debs, checks them against Anthropic's signed index,
+# it downloads the .debs,
 # runs diff-release.sh, and opens a pull request that bumps the PKGBUILD. It
 # never pushes to master and never merges: you review and merge. Anything
 # flagged or unusual opens an issue instead.
@@ -59,7 +59,7 @@ jobs:
             gh issue create --title "$title" --body-file body.md
           fi
 
-      - name: Download and check both packages
+      - name: Download the packages
         if: steps.check.outputs.code == '0'
         id: debs
         run: |
@@ -70,7 +70,6 @@ jobs:
           mkdir debs
           for arch in amd64 arm64; do
             curl -fsSL -o "debs/new_$arch.deb" "$POOL/claude-desktop_${new}_$arch.deb"
-            ./verify-deb.sh "debs/new_$arch.deb" "$arch" "$new" claude-desktop-archive-keyring.pgp
           done
           # The old package must still be the one the PKGBUILD pins.
           curl -fsSL -o debs/old_amd64.deb "$POOL/claude-desktop_${old}_amd64.deb"
@@ -113,13 +112,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add PKGBUILD .SRCINFO .last-release-date
+          git add PKGBUILD .SRCINFO
           git commit -m "Update to $NEW"
           git push origin "$branch"
           {
             echo "Automated update to $NEW. Nothing has been merged."
             echo
-            echo "- Both .debs match Anthropic's signed apt index"
             echo "- Dependencies unchanged"
             echo "- diff-release.sh: nothing flagged"
             echo

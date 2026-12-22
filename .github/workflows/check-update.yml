@@ -51,6 +51,6 @@ jobs:
               echo '```'
             fi
             echo
-            echo "Verify the .deb against Anthropic's signed apt metadata, review the diff, then bump by hand."
+            echo "Review the diff, then bump by hand."
           } > body.md
           gh issue create --title "$title" --body-file body.md

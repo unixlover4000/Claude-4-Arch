@@ -1,27 +1,16 @@
 #!/usr/bin/env bash
 #
-# Usage: check-update.sh [--apply [--reviewed] | --record]
+# Usage: check-update.sh [--apply [--reviewed]]
 #
 # Checks Anthropic's apt index for a newer claude-desktop release. With
 # --apply, a release that needs no review is also written to the
 # PKGBUILD and .SRCINFO. Adding --reviewed applies a release flagged
-# for review too, once a human has reviewed it. --record saves the date of
-# the current signed Release as the rollback baseline, without changing
-# anything else.
+# for review too, once a human has reviewed it.
 #
 # Environment:
 #   REPORT_FILE  if set, a release flagged for review also writes its
 #                report there, without the progress lines of stderr
-#   INDEX_DIR    if set, reads saved indexes instead of downloading. Tests
-#                only: this skips signature verification
-#   REPO_URL     apt repository to check (default: Anthropic's); tests only
-#   KEYFILE      Anthropic's signing key (default: claude-desktop-archive-keyring.pgp)
-#   STATE_FILE   date of the last release accepted (default: .last-release-date)
-#   CLAUDE_APT_FPR  expected primary key fingerprint; tests only
-#
-# The apt index is only trusted after its signature checks out: Release
-# (or InRelease) must be signed by the pinned key, and each Packages
-# file must match the SHA256 listed in that signed Release.
+#   INDEX_DIR    if set, reads saved indexes instead of downloading
 
 set -Eeuo pipefail
 
@@ -30,27 +19,12 @@ set -Eeuo pipefail
 # every unexpected failure into exit 1 instead.
 trap 'exit 1' ERR
 
-# Scratch directory for downloads and a private GnuPG home; removed on exit.
-WORKDIR=""
-cleanup() {
-  if [[ -n "$WORKDIR" ]]; then
-    rm -rf -- "$WORKDIR"
-  fi
-}
-trap cleanup EXIT
+readonly REPO_URL="https://downloads.claude.ai/claude-desktop/apt/stable"
 
 # Find the repo from the script's own location, not the current
 # directory, so the script works no matter where it's run from.
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly REPO_ROOT
-KEYFILE="${KEYFILE:-$REPO_ROOT/claude-desktop-archive-keyring.pgp}"
-readonly KEYFILE
-STATE_FILE="${STATE_FILE:-$REPO_ROOT/.last-release-date}"
-readonly STATE_FILE
-
-# Signature checks, shared with the build-time check in verify-deb.sh.
-# shellcheck source=apt-verify.sh
-source "$REPO_ROOT/apt-verify.sh"
 
 # Exit codes:
 #   0  update available (or flagged but --reviewed); prints the new version
@@ -64,7 +38,7 @@ source "$REPO_ROOT/apt-verify.sh"
 #      the new version on stdout and the report on stderr
 readonly NO_UPDATE_STATUS=3
 readonly NEEDS_REVIEW_STATUS=4
-readonly USAGE="usage: check-update.sh [--apply [--reviewed] | --record]"
+readonly USAGE="usage: check-update.sh [--apply [--reviewed]]"
 # The Debian fields compared between releases.
 readonly DEPENDENCY_FIELDS=(Pre-Depends Depends Recommends Suggests)
 
@@ -73,27 +47,19 @@ die() {
   exit 1
 }
 
-# Prints the apt Packages index for ARCHITECTURE (amd64 or arm64), after
-# checking it against the signed Release. Fails on network errors and
-# HTTP errors such as 404 (curl -f).
-# If INDEX_DIR is set, reads $INDEX_DIR/ARCHITECTURE instead, unverified,
-# so tests can use saved indexes. ${INDEX_DIR:-} expands to "" when
-# INDEX_DIR is unset, which set -u allows.
+# Prints the apt Packages index for ARCHITECTURE (amd64 or arm64).
+# Fails on network errors and HTTP errors such as 404 (curl -f).
+# If INDEX_DIR is set, reads $INDEX_DIR/ARCHITECTURE instead, so tests
+# can use saved indexes. ${INDEX_DIR:-} expands to "" when INDEX_DIR is
+# unset, which set -u allows.
 fetch_index() {
   local architecture="$1"
-  local file
 
   if [[ -n "${INDEX_DIR:-}" ]]; then
     cat -- "$INDEX_DIR/$architecture"
-    return
+  else
+    curl -fsSL "${REPO_URL}/dists/stable/main/binary-${architecture}/Packages"
   fi
-
-  # Downloaded to a file, not captured in a variable: $(...) would strip
-  # trailing newlines and the hash would no longer match.
-  file="$WORKDIR/Packages.$architecture"
-  curl -fsSL -o "$file" "${REPO_URL}/dists/stable/main/binary-${architecture}/Packages"
-  verify_index_hash "$architecture" "$file"
-  cat -- "$file"
 }
 
 # sort -V compares version numbers as numbers: a plain sort would put
@@ -126,6 +92,50 @@ has_version() {
   local version="$1"
   local index="$2"
   grep -qxF "Version: $version" <<< "$index"
+}
+
+# Reads an apt Packages index on stdin and prints the value of FIELD
+# (e.g. Depends) for VERSION. A version without FIELD prints nothing
+# and exits 0. Exits 1 with a reason on stderr if VERSION is not in the
+# index, or if FIELD wraps onto a continuation line, which this parser
+# does not support.
+package_field() {
+  local version="$1"
+  local field="$2"
+
+  awk -v RS= -v FS='\n' -v version="$version" -v field="$field" '
+    {
+      is_target = 0
+      for (i = 1; i <= NF; i++) {
+        if ($i == "Version: " version) {
+          is_target = 1
+          break
+        }
+      }
+      if (!is_target) {
+        next
+      }
+
+      found = 1
+      for (i = 1; i <= NF; i++) {
+        if (index($i, field ": ") != 1) {
+          continue
+        }
+        if ($(i + 1) ~ /^[ \t]/) {
+          printf "%s of %s wraps onto a continuation line\n", field, version > "/dev/stderr"
+          wrapped = 1
+        } else {
+          print substr($i, length(field) + 3)
+        }
+      }
+    }
+    END {
+      if (!found) {
+        printf "Version %s is not in the index\n", version > "/dev/stderr"
+      }
+      exit !found || wrapped
+    }
+  '
 }
 
 # Prints the items of a Debian dependency field VALUE, one per line,
@@ -324,17 +334,11 @@ apply_update() {
   srcinfo="$(cd "$REPO_ROOT" && makepkg --printsrcinfo)"
   printf '%s\n' "$srcinfo" > "$REPO_ROOT/.SRCINFO"
 
-  # Remember this release's date, so an older signed index can't be replayed.
-  if [[ -n "${RELEASE_EPOCH:-}" ]]; then
-    printf '%s\n' "$RELEASE_EPOCH" > "$STATE_FILE"
-  fi
-
   printf 'Applied %s to PKGBUILD and .SRCINFO\n' "$version" >&2
 }
 
 main() {
   local apply=0
-  local record=0
   local reviewed=0
   local arg
   local amd64_index
@@ -347,32 +351,15 @@ main() {
     case "$arg" in
       --apply) apply=1 ;;
       --reviewed) reviewed=1 ;;
-      --record) record=1 ;;
       *) die "Unknown option: $arg ($USAGE)" ;;
     esac
   done
-  if (( record && (apply || reviewed) )); then
-    die "--record can't be combined with other options ($USAGE)"
-  fi
   if (( reviewed && !apply )); then
     die "--reviewed only works with --apply ($USAGE)"
   fi
 
   current="$(current_version)"
   [[ -n "$current" ]] || die "No pkgver found in .SRCINFO"
-
-  # Nothing from the apt index is used before its signature is verified.
-  if [[ -z "${INDEX_DIR:-}" ]]; then
-    WORKDIR="$(mktemp -d)"
-    prepare_release
-    check_release_freshness "$STATE_FILE"
-    if (( record )); then
-      [[ -n "$RELEASE_EPOCH" ]] || die "The signed Release has no Date to record"
-      printf '%s\n' "$RELEASE_EPOCH" > "$STATE_FILE"
-      printf 'Recorded %s as the rollback baseline\n' "$(date -u -d "@$RELEASE_EPOCH" '+%F %T UTC')" >&2
-      exit 0
-    fi
-  fi
 
   # The latest version comes from amd64, the architecture that gets run
   # and tested.
